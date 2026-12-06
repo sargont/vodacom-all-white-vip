@@ -1,0 +1,17 @@
+node_modules/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.db
+*.db-*
+*.sqlite*
+.env
+.env.*
+!.env.example
+.local/
+.openai/
+playwright-report/
+test-results/
+credentials*
+*.log

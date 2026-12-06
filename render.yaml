@@ -1,0 +1,30 @@
+services:
+  - type: web
+    name: vodacom-all-white-vip-api
+    runtime: python
+    plan: free
+    region: frankfurt
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn backend.app:app --host 0.0.0.0 --port $PORT --no-access-log --workers 1
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.10
+      - key: DATABASE_URL
+        sync: false
+      - key: ADMIN_USERNAME
+        value: sales.manager
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: ADMIN_NAME
+        value: Sales Manager
+      - key: FRONTEND_URL
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      - key: PURGE_SECRET
+        generateValue: true
+      - key: DEMO_MODE
+        value: true
+      - key: EVENT_END
+        value: 2026-12-13T03:00:00+02:00

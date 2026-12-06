@@ -1,0 +1,11 @@
+import { build } from 'esbuild';
+import { mkdir, cp, writeFile, rm } from 'node:fs/promises';
+await rm('docs', { recursive: true, force: true });
+await mkdir('docs/assets', { recursive: true });
+await build({ entryPoints: ['frontend/app.js'], bundle: true, minify: true, sourcemap: false, target: ['es2020'], outfile: 'docs/app.js', legalComments: 'eof' });
+await cp('frontend/style.css', 'docs/app.css');
+await cp('frontend/index.html', 'docs/index.html');
+await cp('frontend/config.js', 'docs/config.js');
+await cp('frontend/assets', 'docs/assets', { recursive: true });
+await writeFile('docs/.nojekyll', '');
+console.log('Built GitHub Pages frontend in docs/');

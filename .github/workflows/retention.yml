@@ -1,0 +1,27 @@
+name: Enforce event retention
+on:
+  schedule:
+    - cron: '2-59/5 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - deployment.json
+      - scripts/check_retention.py
+      - .github/workflows/retention.yml
+permissions:
+  contents: read
+concurrency:
+  group: event-retention
+  cancel-in-progress: false
+jobs:
+  retention:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Wake event service and verify retention deadline
+        run: python scripts/check_retention.py
