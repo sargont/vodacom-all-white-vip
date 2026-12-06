@@ -4,7 +4,7 @@ A web application for managing approximately **300 personal invitations** to the
 
 The journey is: import a spreadsheet → prepare invitation SMS text → guest RSVP → prepare a personal QR-pass message → download the branded pass → redeem it once → issue a wristband.
 
-**Project status:** application code and a dedicated Neon database have been prepared. GitHub Pages and the Render API are not yet verified as deployed. Use fictional guest details until the hosted application, access controls and retention schedule have been checked. No live SMS provider is connected.
+**Demo environment:** [VIP application](https://sargont.github.io/vodacom-all-white-vip/) · [API health](https://vodacom-all-white-vip-api.onrender.com/health) · [Verification and deployment runs](https://github.com/sargont/vodacom-all-white-vip/actions). Use fictional guest details for this demonstration. No live SMS provider is connected. Check the latest successful publication and retention runs before recording or sharing the demo.
 
 ## What each person can do
 
@@ -30,7 +30,7 @@ GitHub Pages serves the interface. It cannot securely store the guest list or ar
 
 The dedicated Neon free project is **`cold-rain-04722525`**, configured with **`history_retention_seconds=0`**. No connection strings or database credentials belong in this repository. This setting addresses the configured restore history; it is not proof of physical deletion from every provider-managed system.
 
-The development/demo branch is **`develop`**. The generated Pages output is in `docs/`; source UI files are in `frontend/`. This project does not require changes to existing SARGON product repositories.
+The working branch is **`develop`**. Verified releases are also advanced to **`main`**, the default branch permitted by the GitHub Pages environment. The Pages workflow publishes from `main` after verification; the retention workflow is scheduled from that default branch. The generated Pages output is in `docs/`; source UI files are in `frontend/`. This project does not require changes to existing SARGON product repositories.
 
 ## Event settings and branding
 
@@ -80,7 +80,7 @@ npm run build
 
 `pytest` and `httpx` are test dependencies, separate from the API runtime requirements. The SQLite suite covers import validation, roles, link-scoped guest access, optional photos, redemption, duplicate attribution and retention. Two additional tests in `tests/backend/test_postgres.py` use a real disposable PostgreSQL service when `TEST_POSTGRES_URL` is set; otherwise they skip. They exercise five concurrent staff scans and competing imports for one available place, each in an isolated schema. The CI workflow configures PostgreSQL 16 for these tests. A configured workflow does not establish a passing run; verify its actual result.
 
-Hosted API connectivity, real camera behaviour, branded PNG export and simultaneous scans from separate devices still require deployment checks. `scripts/hosted_smoke.py` can verify the hosted demo API after deployment. It reads configuration through hidden stdin and saves generated credentials privately; its safe report distinguishes pass-data retrieval from browser-generated image download. Reuse the same private output file on subsequent runs to avoid creating duplicate test accounts.
+Hosted API connectivity, real camera behaviour, branded PNG export and simultaneous scans from separate devices need deployment checks beyond the unit suite. `scripts/hosted_smoke.py` verifies the hosted demo API. It reads configuration through hidden stdin and saves generated credentials privately; its safe report distinguishes pass-data retrieval from browser-generated image download. Reuse the same private output file on subsequent runs to avoid creating duplicate test accounts.
 
 ## Configure the hosted application
 
@@ -126,7 +126,7 @@ The QR is used once to exchange the invitation for a wristband. **The wristband 
 
 The application calculates the personal-data retention deadline as **configured event end + seven days**. RSVP submission, pass display and check-in close at the event end. At the later retention deadline, access to all remaining personal records closes. Cleanup deletes names, mobile numbers, photos, invitation/pass credentials, SMS drafts, admission/audit records, **all event user accounts including the manager**, and sessions. It retains nonpersonal event configuration and aggregate deletion evidence.
 
-The access deadline is exact; actual deletion runs when the service next executes its retention check, and the deletion receipt records the completion time. The API checks retention on requests and every 60 seconds while running. `.github/workflows/retention.yml` is configured to wake the API through public config/receipt reads approximately every five minutes; those requests trigger only deletion that is already due. The workflow must be present and enabled on the repository's default branch. GitHub scheduling can be delayed, and a sleeping free host cannot run its own timer. **Hosted scheduled execution and the resulting deletion receipt still require verification**; a schedule existing in code is not evidence that deletion happened.
+The access deadline is exact; actual deletion runs when the service next executes its retention check, and the deletion receipt records the completion time. The API checks retention on requests and every 60 seconds while running. `.github/workflows/retention.yml` wakes the API through public config/receipt reads approximately every five minutes; those requests trigger only deletion that is already due. The workflow must be present and enabled on the repository's default branch. GitHub scheduling can be delayed, and a sleeping free host cannot run its own timer. **Verify hosted scheduled runs and the eventual deletion receipt**; a schedule existing in code is not evidence that deletion happened. After a run verifies completed deletion, the workflow disables itself.
 
 After cleanup, manager login is no longer available. Verify completion through the nonpersonal `/api/privacy/receipt` endpoint and the scheduled-run report. A purged event cannot be revived by changing its date.
 

@@ -59,12 +59,12 @@ jobs:
               f.write('enabled=' + str(enabled).lower() + '\n')
           PY
       - name: Upload verified interface
-        if: github.event_name == 'push' && github.ref == 'refs/heads/develop' && steps.deployment_config.outputs.enabled == 'true'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.deployment_config.outputs.enabled == 'true'
         uses: actions/upload-pages-artifact@v3
         with:
           path: docs
   pages:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/develop' && needs.journeys.outputs.deploy_ready == 'true'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.journeys.outputs.deploy_ready == 'true'
     needs: journeys
     runs-on: ubuntu-latest
     permissions:
