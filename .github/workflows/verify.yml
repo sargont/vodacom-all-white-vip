@@ -11,6 +11,24 @@ concurrency:
 jobs:
   journeys:
     runs-on: ubuntu-latest
+    outputs:
+      deploy_ready: ${{ steps.deployment_config.outputs.enabled }}
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: vip_test
+          POSTGRES_PASSWORD: ci-test-only-password
+          POSTGRES_DB: vip_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U vip_test -d vip_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      TEST_POSTGRES_URL: postgresql+psycopg://vip_test:ci-test-only-password@127.0.0.1:5432/vip_test
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -30,3 +48,32 @@ jobs:
         run: npm run test:frontend
       - name: Build GitHub Pages interface
         run: npm run build
+      - name: Check hosted API configuration
+        id: deployment_config
+        run: |
+          python - <<'PY'
+          import json, os
+          with open('deployment.json') as f:
+              enabled = bool(json.load(f).get('apiUrl', '').startswith('https://'))
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as f:
+              f.write('enabled=' + str(enabled).lower() + '\n')
+          PY
+      - name: Upload verified interface
+        if: github.event_name == 'push' && github.ref == 'refs/heads/develop' && steps.deployment_config.outputs.enabled == 'true'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+  pages:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop' && needs.journeys.outputs.deploy_ready == 'true'
+    needs: journeys
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publish GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5

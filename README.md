@@ -12,9 +12,11 @@ The journey is: import a spreadsheet → prepare invitation SMS text → guest R
 | --- | --- |
 | Sales manager | Import and review guests; see RSVPs and admissions; copy invitation/pass messages; configure event details; create, disable and reset welcome-team accounts. |
 | Welcome-team member | Sign in to the check-in screen; scan a pass; see that guest's name, optional photo and admission result; see the original operator and time when a pass has already been redeemed. No guest directory, phone-number list or outbox access. |
-| Invited guest | Open their personal invitation link; confirm their name and RSVP or decline; optionally upload/take a photo; view and download their own named QR pass. No access to another guest's record. |
+| Invited guest | Open a personal invitation link; confirm the linked guest's name and RSVP or decline; optionally upload/take a photo; view and download that invitation's named QR pass. Each link is scoped to one guest record. |
 
 Photos help a person on the welcome team recognise the visitor. **There is no facial recognition.** A photo is never required to RSVP. Uploaded photos require consent and are resized and re-encoded to remove original metadata.
+
+Personal invitation/pass links are bearer credentials: anyone holding a forwarded link can access its linked record. Keep them private. Phone OTP and separate identity verification are not implemented.
 
 ## Hosting architecture
 
@@ -28,7 +30,7 @@ GitHub Pages serves the interface. It cannot securely store the guest list or ar
 
 The dedicated Neon free project is **`cold-rain-04722525`**, configured with **`history_retention_seconds=0`**. No connection strings or database credentials belong in this repository. This setting addresses the configured restore history; it is not proof of physical deletion from every provider-managed system.
 
-The planned development/demo branch is **`develop`**. The generated Pages output is in `docs/`; source UI files are in `frontend/`. This project does not require changes to existing SARGON product repositories.
+The development/demo branch is **`develop`**. The generated Pages output is in `docs/`; source UI files are in `frontend/`. This project does not require changes to existing SARGON product repositories.
 
 ## Event settings and branding
 
@@ -39,11 +41,14 @@ The planned development/demo branch is **`develop`**. The generated Pages output
 | Venue | Thaba Bosiu Cultural Village |
 | VIP arrival | **10:00 AM**, as requested; editable by the manager |
 | Event end | **13 December 2026, 03:00 Africa/Maseru**, provisional |
+| RSVP, pass display and check-in close | At the configured event end |
 | Retention | Seven days after the configured event end |
-| Current resulting expiry | **20 December 2026, 03:00 Africa/Maseru** |
+| Current personal-data retention deadline | **20 December 2026, 03:00 Africa/Maseru** |
 | Capacity | 300; editable within application limits |
 
 The public event date and venue were researched. The public ticketing interval does not establish the VIP tent itinerary. The host should review the VIP arrival instructions, event end and final artwork before real invitations are used.
+
+Finalise event details before preparing invitations. Existing SMS drafts retain the wording captured when they were created; editing event details does not rewrite those drafts or already downloaded cards. The live guest/pass page uses current settings. If details change, review previously prepared messages and distribute updated cards where needed.
 
 The interface uses authentic Vodacom logo assets with a custom white/red hospitality layout. The exact official **2026 event lockup was not available** in the research. This layout should not be represented as an approved official event artwork. See [BRAND-SOURCES.md](BRAND-SOURCES.md) for provenance and research links.
 
@@ -58,9 +63,9 @@ python -m pip install -r requirements.txt
 npm run dev
 ```
 
-Open **http://localhost:3000/**. The preview serves the built interface and API together. It creates an isolated local SQLite database and generates a manager password on first run. Read the credentials from `.local/preview-credentials.json` on your own machine. That local file is private and must never be committed or displayed in a recording.
+Open **http://localhost:3000/**. The preview serves the built interface and API together. It always uses this project's `.local/preview.db` SQLite database and private credentials from `.local/preview-credentials.json`, generating a manager password on first run. It overrides inherited database, login and hosting environment values, and serves a local `/config.js` that sends browser API requests to the same local server. Neither hosted configuration file is modified. The credential file has owner-only permissions and must never be committed or displayed in a recording.
 
-The preview uses the most recent `docs/` build. After changing the frontend, run `npm run build` again. SQLite is for local rehearsal and automated tests; the hosted application requires PostgreSQL for shared persistent state.
+The preview uses the most recent `docs/` build. After changing the frontend, run `npm run build` again. To choose another local port, use `npm run dev -- --port 3001`; an inherited hosted `PORT` does not redirect the preview. SQLite is for local rehearsal and automated tests; the hosted application requires PostgreSQL for shared persistent state. Do not deploy the local preview launcher to Render.
 
 To exercise the manager workspace, sign in and either import a small fictional spreadsheet or use **Load sample guests** on an empty demo event. Sample loading is an explicit manager action, not a public sign-in shortcut.
 
@@ -73,7 +78,9 @@ python -m pytest -q tests/backend
 npm run build
 ```
 
-`pytest` and `httpx` are test dependencies, separate from the API runtime requirements. Tests cover import validation, roles, own-record guest access, optional photos, redemption, duplicate attribution and retention. Hosted API connectivity, real camera behaviour and simultaneous scans from separate devices also need to be checked after deployment.
+`pytest` and `httpx` are test dependencies, separate from the API runtime requirements. The SQLite suite covers import validation, roles, link-scoped guest access, optional photos, redemption, duplicate attribution and retention. Two additional tests in `tests/backend/test_postgres.py` use a real disposable PostgreSQL service when `TEST_POSTGRES_URL` is set; otherwise they skip. They exercise five concurrent staff scans and competing imports for one available place, each in an isolated schema. The CI workflow configures PostgreSQL 16 for these tests. A configured workflow does not establish a passing run; verify its actual result.
+
+Hosted API connectivity, real camera behaviour, branded PNG export and simultaneous scans from separate devices still require deployment checks. `scripts/hosted_smoke.py` can verify the hosted demo API after deployment. It reads configuration through hidden stdin and saves generated credentials privately; its safe report distinguishes pass-data retrieval from browser-generated image download. Reuse the same private output file on subsequent runs to avoid creating duplicate test accounts.
 
 ## Configure the hosted application
 
@@ -85,10 +92,13 @@ npm run build
 | `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `ADMIN_NAME` | Render; the bootstrap manager account |
 | `FRONTEND_URL` | Render; complete Pages URL including the repository path |
 | `CORS_ORIGINS` | Render; Pages origin only, for example `https://sargont.github.io` |
-| `PURGE_SECRET` | Render/deployment scheduler secret; separate from login credentials |
+| `PURGE_SECRET` | Render secret for the authenticated maintenance endpoint; separate from login credentials. The included public wake-up workflow does not require it. |
 | `DEMO_MODE` | `true` for this fictional-data demonstration |
 | `EVENT_END` | Initial event-end timestamp, including its timezone offset |
 | `window.VAW_CONFIG.apiBase` | `frontend/config.js`; public HTTPS API location only, then rebuild |
+| `apiUrl`, `frontendUrl` | `deployment.json`; public deployment URLs used by the Pages publishing gate and retention workflow |
+
+Set the API URL in **both** `frontend/config.js` and `deployment.json`. Pages publication is gated on a configured `deployment.json.apiUrl`, and the retention script reads the same value. Keep `deployment.json.frontendUrl` and Render's `FRONTEND_URL` aligned with the complete Pages URL.
 
 For a separate API deployment, the start command is:
 
@@ -96,7 +106,7 @@ For a separate API deployment, the start command is:
 uvicorn backend.app:app --host 0.0.0.0 --port 8000 --no-access-log --workers 1
 ```
 
-The Render blueprint uses the platform-provided port. Access logging is disabled because guest bearer credentials are used in API request paths. Verify equivalent handling at the proxy/hosting layer. Keep guest lists, photographs, database dumps, live SMS contents and credentials out of Git and the Pages output.
+The Render blueprint uses the platform-provided port. Guest bearer credentials travel in custom request headers; browser links keep them in URL fragments, which are not sent as HTTP paths. Legacy token-in-path endpoints are disabled by default. Access logging is also disabled. Keep guest lists, photographs, database dumps, live SMS contents and credentials out of Git and the Pages output.
 
 The full API contract and retention implementation are documented in [backend/README.md](backend/README.md).
 
@@ -106,15 +116,19 @@ Import accepts CSV or XLSX guest lists, with name and mobile-number columns and 
 
 The **SMS outbox contains copyable drafts**. Import prepares invitation text with a personal RSVP link. A successful RSVP prepares a second message with the pass-download link. A prepared or copied message is not a sent or delivered SMS. There is no background outbound SMS activity.
 
-The card contains a real QR code backed by an opaque random token. The first successful scan displays **green: issue one wristband**. A later scan displays **red: already checked in**, with the original team member and timestamp. An invalid, cancelled or expired pass is rejected. A network failure does not mean admission succeeded; staff must obtain a confirmed result before issuing a wristband.
+The card contains a real QR code backed by an opaque random token. The first successful scan displays **green: issue one wristband**. A later scan displays **red: already checked in**, with the original team member and timestamp. An invalid, cancelled or expired pass is rejected. An admitted guest cannot be revoked or reset; its issued wristband continues to consume capacity.
+
+A network failure leaves the outcome **unknown**: the server may have redeemed the pass before its response was lost. Do not issue a wristband until that outcome is resolved. Retrying can show the original admission as a duplicate; use its operator/time for manager escalation and verify whether a wristband was already issued. Do not reset a pass to force a second green result.
 
 The QR is used once to exchange the invitation for a wristband. **The wristband governs subsequent access to the VIP tent.** It does not establish a new festival main-gate or re-entry policy; the event host must align that procedure with gate/security staff.
 
 ## Privacy and deletion
 
-The application calculates expiry as **configured event end + seven days**. At expiry, guest access closes and cleanup deletes names, mobile numbers, photos, invitation/pass credentials, SMS drafts, admission/audit records, event staff accounts and sessions. It retains nonpersonal event configuration and aggregate deletion evidence.
+The application calculates the personal-data retention deadline as **configured event end + seven days**. RSVP submission, pass display and check-in close at the event end. At the later retention deadline, access to all remaining personal records closes. Cleanup deletes names, mobile numbers, photos, invitation/pass credentials, SMS drafts, admission/audit records, **all event user accounts including the manager**, and sessions. It retains nonpersonal event configuration and aggregate deletion evidence.
 
-The API checks retention on requests and with a timer while it is running. The deployment workflow is being configured to arrange scheduled purge calls; **hosted scheduled execution and the resulting deletion receipt still require verification**. A sleeping free host cannot run its own timer. A schedule existing in code is not evidence that deletion happened.
+The access deadline is exact; actual deletion runs when the service next executes its retention check, and the deletion receipt records the completion time. The API checks retention on requests and every 60 seconds while running. `.github/workflows/retention.yml` is configured to wake the API through public config/receipt reads approximately every five minutes; those requests trigger only deletion that is already due. The workflow must be present and enabled on the repository's default branch. GitHub scheduling can be delayed, and a sleeping free host cannot run its own timer. **Hosted scheduled execution and the resulting deletion receipt still require verification**; a schedule existing in code is not evidence that deletion happened.
+
+After cleanup, manager login is no longer available. Verify completion through the nonpersonal `/api/privacy/receipt` endpoint and the scheduled-run report. A purged event cannot be revived by changing its date.
 
 Original spreadsheets held by the sales manager, downloaded cards, copied SMS text, screenshots and screen recordings are outside the application's storage. App cleanup cannot delete those copies. Provider backup, restore-history and request-log settings require their own verification. Personal links and QR tokens stop granting access after expiry.
 

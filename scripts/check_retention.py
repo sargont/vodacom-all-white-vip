@@ -5,6 +5,7 @@ reads wake the API and trigger only deletion that is already due. They cannot
 move the deadline or cause an early purge.
 """
 import json
+import os
 from datetime import datetime, timezone
 from pathlib import Path
 import urllib.request
@@ -31,3 +32,6 @@ if now >= deadline and not receipt["purged"]:
 print(json.dumps({"checkedAt": now.isoformat(), "purgeAt": receipt["purgeAt"],
                   "purged": receipt["purged"], "purgedAt": receipt.get("purgedAt"),
                   "result": "deleted" if receipt["purged"] else "not_due"}))
+if os.getenv("GITHUB_OUTPUT"):
+    with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+        output.write("purged=" + str(bool(receipt["purged"])).lower() + "\n")

@@ -1,5 +1,5 @@
 {
-  "apiUrl": "",
+  "apiUrl": "https://vodacom-all-white-vip-api.onrender.com",
   "frontendUrl": "https://sargont.github.io/vodacom-all-white-vip/",
   "environment": "demonstration",
   "guestDataInRepository": false

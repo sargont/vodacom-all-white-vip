@@ -11,6 +11,7 @@ on:
       - .github/workflows/retention.yml
 permissions:
   contents: read
+  actions: write
 concurrency:
   group: event-retention
   cancel-in-progress: false
@@ -24,4 +25,11 @@ jobs:
         with:
           python-version: '3.12'
       - name: Wake event service and verify retention deadline
+        id: retention
         run: python scripts/check_retention.py
+      - name: Stop scheduling after verified deletion
+        if: steps.retention.outputs.purged == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh workflow disable retention.yml
